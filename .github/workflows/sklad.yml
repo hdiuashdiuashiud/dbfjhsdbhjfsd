@@ -1,19 +1,19 @@
 name: Aktualizace
-
+ 
 on:
   schedule:
     - cron: '7,37 * * * *'   # každých 30 minut
   workflow_dispatch:          # tlačítko "Run workflow" pro ruční spuštění
-
+ 
 permissions:
   contents: read
   pages: write
   id-token: write
-
+ 
 concurrency:
   group: pages
   cancel-in-progress: false
-
+ 
 jobs:
   # 1) stáhne feed a připraví sklad.json
   sestavit:
@@ -27,13 +27,20 @@ jobs:
         run: python3 sklad.py
         env:
           FEED_URL: ${{ secrets.FEED_URL }}
+      - name: Vytvořit feed pro ChatGPT Ads z feedu Heureky
+        if: steps.sklad.outputs.ok == 'true'
+        continue-on-error: true     # když se nepovede, sklad.json se zveřejní i tak
+        run: python3 openai_feed.py
+        env:
+          HEUREKA_URL: ${{ secrets.HEUREKA_URL }}
+          VYNUTIT: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
       - uses: actions/configure-pages@v5
         if: steps.sklad.outputs.ok == 'true'
       - uses: actions/upload-pages-artifact@v4
         if: steps.sklad.outputs.ok == 'true'
         with:
           path: public
-
+ 
   # 2) zveřejní ho na GitHub Pages (samostatný krok = oficiální postup GitHubu)
   zverejnit:
     needs: sestavit
@@ -46,3 +53,4 @@ jobs:
       - name: Zveřejnit
         id: deploy
         uses: actions/deploy-pages@v4
+ 
